@@ -136,7 +136,12 @@ async function fetchApi(endpoint, options = {}) {
       const errorData = await response.json();
       errorMsg = errorData.message || errorMsg;
     } catch (e) {
-      // Not JSON — proxy/edge error page
+      // Not JSON — proxy/edge error page (sandbox wake-up, gateway flap).
+      // Say so plainly instead of the generic message so users know it is
+      // reachability, not their credentials.
+      if (response.status >= 500) {
+        errorMsg = "The server is temporarily unreachable — please try again in a moment.";
+      }
     }
     throw new Error(errorMsg);
   }
