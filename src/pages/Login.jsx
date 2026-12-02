@@ -18,6 +18,7 @@ import {
   X,
   Eye,
   EyeOff,
+  Check,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -36,13 +37,24 @@ export const Login = () => {
   const [supportContact, setSupportContact] = useState(null);
   // Show/hide toggle for the password field.
   const [showPassword, setShowPassword] = useState(false);
+  // Forgot Password — the ADMIN tab gets the self-service recovery-code flow
+  // (verify -> set -> done); Student/Trainer tabs get the contact-admin view.
+  const [forgotStep, setForgotStep] = useState("verify");
+  const [recEmail, setRecEmail] = useState("");
+  const [recCode, setRecCode] = useState("");
+  const [recToken, setRecToken] = useState("");
+  const [recPw, setRecPw] = useState("");
+  const [recPw2, setRecPw2] = useState("");
+  const [recShowPw, setRecShowPw] = useState(false);
+  const [recBusy, setRecBusy] = useState(false);
+  const [recError, setRecError] = useState("");
   const navigate = useNavigate();
 
   // Close the Forgot-Password modal with Escape (accessibility).
   useEffect(() => {
     if (!showForgot) return undefined;
     const onKey = (event) => {
-      if (event.key === "Escape") setShowForgot(false);
+      if (event.key === "Escape") closeForgot();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -63,10 +75,85 @@ export const Login = () => {
   }, []);
 
   const openForgotPassword = () => {
+    setRecEmail(email); // prefill with whatever was typed in the login form
+    // Admin tab -> self-service recovery-code flow; Student/Trainer -> contact admin.
+    setForgotStep(role === "admin" ? "verify" : "contact");
     setShowForgot(true);
     AuthService.getSupportContact()
       .then((contact) => setSupportContact(contact))
-      .catch(() => setSupportContact(null)); // fall back to generic instructions
+      .catch(() => setSupportContact(null)); // fallback view degrades gracefully
+  };
+
+  const closeForgot = () => {
+    setShowForgot(false);
+    setRecCode("");
+    setRecToken("");
+    setRecPw("");
+    setRecPw2("");
+    setRecShowPw(false);
+    setRecError("");
+  };
+
+  // Recovery codes are typed as XXXXX-XXXXX-XXXXX; the dashes are added here.
+  const handleCodeInput = (value) => {
+    const raw = String(value).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15);
+    const groups = raw.match(/.{1,5}/g) || [];
+    setRecCode(groups.join("-"));
+  };
+
+  const handleVerifyRecovery = async (e) => {
+    e.preventDefault();
+    if (!recEmail || recCode.replace(/-/g, "").length < 15) {
+      setRecError("Enter your email and the full 15-character recovery code.");
+      return;
+    }
+    setRecBusy(true);
+    setRecError("");
+    try {
+      const res = await AuthService.verifyRecovery(recEmail.trim(), recCode);
+      setRecToken(res.resetToken);
+      setForgotStep("set");
+    } catch (err) {
+      setRecError(err?.message || "Verification failed — try again.");
+    } finally {
+      setRecBusy(false);
+    }
+  };
+
+  const recChecks = {
+    length: recPw.length >= 12 && recPw.length <= 72,
+    upper: /[A-Z]/.test(recPw),
+    lower: /[a-z]/.test(recPw),
+    digit: /\d/.test(recPw),
+    symbol: /[^A-Za-z0-9]/.test(recPw),
+  };
+  const recScore = Object.values(recChecks).filter(Boolean).length;
+
+  const handleResetWithRecovery = async (e) => {
+    e.preventDefault();
+    if (recScore < 5) {
+      setRecError("Password needs 12+ characters with an uppercase, a lowercase, a number and a symbol.");
+      return;
+    }
+    if (recPw !== recPw2) {
+      setRecError("Passwords do not match.");
+      return;
+    }
+    setRecBusy(true);
+    setRecError("");
+    try {
+      await AuthService.resetWithRecovery(recToken, recPw);
+      setForgotStep("done");
+    } catch (err) {
+      setRecError(err?.message || "Reset failed — try again.");
+    } finally {
+      setRecBusy(false);
+    }
+  };
+
+  const finishRecovery = () => {
+    if (forgotStep === "done" && recEmail) setEmail(recEmail.trim());
+    closeForgot();
   };
 
   const handleLoginSubmit = async (e) => {
@@ -486,13 +573,12 @@ export const Login = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
-            onClick={() => setShowForgot(false)}
+            onClick={closeForgot}
           >
-            {/* REDESIGNED popup: gradient header band, numbered step timeline,
-                prominent gradient CTA. my-auto + max-h keeps it fully visible
-                and centered even on short viewports — tall content scrolls
-                INSIDE the modal instead of being clipped off-screen.
-                Esc / backdrop click / X all close it. */}
+            {/* Forgot-password popup (role-aware): ADMIN tab -> self-service
+                recovery-code flow (verify -> set -> done); Student/Trainer tabs
+                -> compact contact-admin view. my-auto + max-h keeps it fully
+                visible on short viewports. Esc / backdrop / X all close it. */}
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -510,7 +596,7 @@ export const Login = () => {
                 <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-[#01AC9F]/20 blur-2xl" />
                 <button
                   type="button"
-                  onClick={() => setShowForgot(false)}
+                  onClick={closeForgot}
                   aria-label="Close"
                   className="absolute right-4 top-4 cursor-pointer rounded-xl bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
                 >
@@ -522,35 +608,191 @@ export const Login = () => {
                   </div>
                   <div>
                     <h3 className="text-xl font-black leading-tight text-white">Forgot your password?</h3>
-                    <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/70">
-                      Admin-assisted reset · no OTP, no SMS
-                    </p>
                   </div>
                 </div>
               </div>
 
               <div className="px-7 pb-7 pt-5">
-                {/* How it works — step timeline */}
-                <ol className="mb-6">
-                  {[
-                    "Contact your LMS Administrator on the details below.",
-                    "Share your registered email and full name — the Admin verifies your identity.",
-                    "The Admin resets your password and shares a temporary one.",
-                    "Sign in with it — you'll be asked to set your own password immediately.",
-                  ].map((step, i, arr) => (
-                    <li key={i} className="relative flex items-start gap-3.5 pb-4 last:pb-0">
-                      {i < arr.length - 1 && (
-                        <span className="absolute bottom-0 left-[11px] top-6 w-px bg-gray-200 dark:bg-[#2e2e3e]" />
-                      )}
-                      <span className="relative z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6C1D5F] to-[#84117C] text-[10px] font-black text-white shadow-sm">
-                        {i + 1}
-                      </span>
-                      <p className="pt-0.5 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
-                        {step}
+                {/* ADMIN tab — STEP 1: verify email + recovery code */}
+                {role === "admin" && forgotStep === "verify" && (
+                  <form onSubmit={handleVerifyRecovery} className="space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-black uppercase tracking-wider text-neutral-400">
+                        Email
+                      </label>
+                      <input
+                        type="email"
+                        value={recEmail}
+                        onChange={(e) => setRecEmail(e.target.value)}
+                        placeholder="admin@xebia.com"
+                        autoComplete="username"
+                        className="w-full rounded-xl border border-neutral-300/80 bg-white/70 px-4 py-3 text-sm font-medium text-neutral-900 shadow-sm transition-all placeholder:text-neutral-400 focus:border-[#6C1D5F] focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/15 dark:border-[#6C1D5F]/30 dark:bg-[#1a1020]/50 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-black uppercase tracking-wider text-neutral-400">
+                        Recovery code
+                      </label>
+                      <input
+                        value={recCode}
+                        onChange={(e) => handleCodeInput(e.target.value)}
+                        placeholder="XXXXX-XXXXX-XXXXX"
+                        maxLength={17}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="w-full rounded-xl border border-neutral-300/80 bg-white/70 px-4 py-3 text-center font-mono text-base font-bold uppercase tracking-[0.3em] text-neutral-900 shadow-sm transition-all placeholder:text-neutral-300 focus:border-[#84117C] focus:outline-none focus:ring-4 focus:ring-[#84117C]/15 dark:border-[#6C1D5F]/30 dark:bg-[#1a1020]/50 dark:text-white dark:placeholder:text-neutral-600"
+                      />
+                      <p className="mt-1.5 px-1 text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
+                        Issued once by your Admin when the account was created or reset.
                       </p>
-                    </li>
-                  ))}
-                </ol>
+                    </div>
+                    {recError && (
+                      <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] font-semibold text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
+                        {recError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={recBusy}
+                      className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99] disabled:opacity-60"
+                    >
+                      {recBusy ? "Verifying…" : "Verify Code"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForgotStep("contact")}
+                      className="w-full cursor-pointer text-center text-[12px] font-semibold text-neutral-400 transition-colors hover:text-[#6C1D5F] dark:hover:text-[#D4A0D0]"
+                    >
+                      Don't have a recovery code? Contact the Admin
+                    </button>
+                  </form>
+                )}
+
+                {/* ADMIN tab — STEP 2: set a new password (live strength checklist) */}
+                {role === "admin" && forgotStep === "set" && (
+                  <form onSubmit={handleResetWithRecovery} className="space-y-4">
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                      <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                      <p className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        Recovery code verified — choose your new password.
+                      </p>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-black uppercase tracking-wider text-neutral-400">
+                        New password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={recShowPw ? "text" : "password"}
+                          value={recPw}
+                          onChange={(e) => setRecPw(e.target.value)}
+                          autoComplete="new-password"
+                          className="w-full rounded-xl border border-neutral-300/80 bg-white/70 px-4 py-3 pr-12 text-sm font-medium text-neutral-900 shadow-sm transition-all focus:border-[#6C1D5F] focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/15 dark:border-[#6C1D5F]/30 dark:bg-[#1a1020]/50 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setRecShowPw((v) => !v)}
+                          aria-label={recShowPw ? "Hide password" : "Show password"}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg p-1.5 text-neutral-400 transition-colors hover:text-[#6C1D5F] dark:hover:text-[#D4A0D0]"
+                        >
+                          {recShowPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex gap-1.5">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                          <div
+                            key={i}
+                            className={`h-1.5 flex-1 rounded-full transition-colors ${
+                              i < recScore
+                                ? recScore <= 2
+                                  ? "bg-red-500"
+                                  : recScore <= 4
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500"
+                                : "bg-neutral-200 dark:bg-[#2e2e3e]"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                        {[
+                          ["12+ characters", recChecks.length],
+                          ["Uppercase", recChecks.upper],
+                          ["Lowercase", recChecks.lower],
+                          ["Number", recChecks.digit],
+                          ["Symbol", recChecks.symbol],
+                        ].map(([label, ok]) => (
+                          <p
+                            key={label}
+                            className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+                              ok
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-neutral-400 dark:text-neutral-500"
+                            }`}
+                          >
+                            <Check className={`h-3 w-3 ${ok ? "" : "opacity-25"}`} />
+                            {label}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-black uppercase tracking-wider text-neutral-400">
+                        Confirm password
+                      </label>
+                      <input
+                        type={recShowPw ? "text" : "password"}
+                        value={recPw2}
+                        onChange={(e) => setRecPw2(e.target.value)}
+                        autoComplete="new-password"
+                        className="w-full rounded-xl border border-neutral-300/80 bg-white/70 px-4 py-3 text-sm font-medium text-neutral-900 shadow-sm transition-all focus:border-[#6C1D5F] focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/15 dark:border-[#6C1D5F]/30 dark:bg-[#1a1020]/50 dark:text-white"
+                      />
+                    </div>
+                    {recError && (
+                      <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] font-semibold text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400">
+                        {recError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={recBusy}
+                      className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99] disabled:opacity-60"
+                    >
+                      {recBusy ? "Updating…" : "Set New Password"}
+                    </button>
+                  </form>
+                )}
+
+                {/* ADMIN tab — STEP 3: done */}
+                {role === "admin" && forgotStep === "done" && (
+                  <div className="py-2 text-center">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 ring-1 ring-emerald-500/30">
+                      <Check className="h-8 w-8 text-emerald-500" />
+                    </div>
+                    <h4 className="text-lg font-black text-neutral-900 dark:text-white">Password updated</h4>
+                    <p className="mx-auto mt-1.5 max-w-xs text-[13px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
+                      Sign in with your new password — all other sessions were signed out.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={finishRecovery}
+                      className="mt-5 w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
+                    >
+                      Back to Sign In
+                    </button>
+                  </div>
+                )}
+
+                {/* CONTACT ADMIN — default for Student/Trainer tabs; fallback for Admin */}
+                {forgotStep === "contact" && (
+                  <>
+                    <p className="mb-3 text-[13px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
+                      {role === "admin"
+                        ? "Your Admin can issue a fresh recovery code or reset your password directly — on these details:"
+                        : "Your Admin resets Student and Trainer passwords after verifying your identity — reach them on:"}
+                    </p>
 
                 {/* Support contact rows */}
                 <div className="space-y-2.5">
@@ -611,16 +853,20 @@ export const Login = () => {
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowForgot(false)}
-                  className="mt-6 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
-                >
-                  Got it — I'll contact the Admin
-                </button>
-                <p className="mt-3 text-center text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
-                  Press Esc or click outside to close
-                </p>
+                {role === "admin" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStep("verify");
+                      setRecError("");
+                    }}
+                    className="mt-4 w-full cursor-pointer rounded-xl border border-neutral-200 py-3 text-[12px] font-bold text-neutral-500 transition-all hover:border-[#6C1D5F] hover:text-[#6C1D5F] dark:border-[#2e2e3e] dark:text-neutral-400 dark:hover:border-[#84117C] dark:hover:text-[#D4A0D0]"
+                  >
+                    ← I have a recovery code
+                  </button>
+                )}
+                  </>
+                )}
               </div>
             </motion.div>
           </motion.div>
