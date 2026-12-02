@@ -223,8 +223,10 @@ export const Login = () => {
                     Excel.
                   </span>
                 </h2>
-                <p className="mt-4 max-w-xs text-sm font-medium text-purple-200/90">
-                  Assessments, learning and analytics — one platform.
+                <p className="text-purple-200 mt-4 max-w-sm leading-relaxed text-sm md:text-base font-medium">
+                  Deliver secure, scalable, and intelligent assessments with automated grading,
+                  real-time analytics, and seamless learning experiences—all from one enterprise
+                  platform.
                 </p>
               </motion.div>
             </div>
@@ -237,6 +239,9 @@ export const Login = () => {
                 <h3 className="text-3xl md:text-4xl font-display font-black text-neutral-900 dark:text-white tracking-tight">
                   Welcome Back
                 </h3>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2 font-medium">
+                  Select your portal and enter your credentials to continue.
+                </p>
               </div>
 
               <form onSubmit={handleLoginSubmit} className="space-y-5">
@@ -276,7 +281,7 @@ export const Login = () => {
                 {/* Email Input */}
                 <div className="space-y-2">
                   <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-200 ml-1">
-                    Email
+                    Institutional Email
                   </label>
                   <div className="relative group">
                     <input
@@ -423,7 +428,7 @@ export const Login = () => {
                             {s.name.split(" ")[0]}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#a0c0bc] truncate font-medium">
-                            Student
+                            Student portal
                           </p>
                         </div>
                       </motion.button>
@@ -453,7 +458,7 @@ export const Login = () => {
                             {a.name || "Admin User"}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
-                            Admin
+                            System Admin
                           </p>
                         </div>
                       </motion.button>
@@ -461,6 +466,11 @@ export const Login = () => {
                   </div>
                 </div>
 
+                {/* No public sign-up: accounts are provisioned by Admins only */}
+                <p className="text-[10px] text-neutral-400 dark:text-neutral-500 text-center font-medium leading-relaxed px-4">
+                  Accounts are created by your administrator — there is no public sign-up.
+                  Contact your Administrator for new Trainer or Student account access.
+                </p>
               </div>
             </div>
           </div>
@@ -509,14 +519,37 @@ export const Login = () => {
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/15">
                     <KeyRound className="h-6 w-6 text-white" />
                   </div>
-                  <h3 className="text-xl font-black leading-tight text-white">Reset your password</h3>
+                  <div>
+                    <h3 className="text-xl font-black leading-tight text-white">Forgot your password?</h3>
+                    <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/70">
+                      Admin-assisted reset · no OTP, no SMS
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              <div className="px-7 pb-7 pt-6">
-                <p className="mb-4 text-[13px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
-                  Your Admin verifies your identity and resets your password — reach them on:
-                </p>
+              <div className="px-7 pb-7 pt-5">
+                {/* How it works — step timeline */}
+                <ol className="mb-6">
+                  {[
+                    "Contact your LMS Administrator on the details below.",
+                    "Share your registered email and full name — the Admin verifies your identity.",
+                    "The Admin resets your password and shares a temporary one.",
+                    "Sign in with it — you'll be asked to set your own password immediately.",
+                  ].map((step, i, arr) => (
+                    <li key={i} className="relative flex items-start gap-3.5 pb-4 last:pb-0">
+                      {i < arr.length - 1 && (
+                        <span className="absolute bottom-0 left-[11px] top-6 w-px bg-gray-200 dark:bg-[#2e2e3e]" />
+                      )}
+                      <span className="relative z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6C1D5F] to-[#84117C] text-[10px] font-black text-white shadow-sm">
+                        {i + 1}
+                      </span>
+                      <p className="pt-0.5 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
+                        {step}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
 
                 {/* Support contact rows */}
                 <div className="space-y-2.5">
@@ -580,10 +613,13 @@ export const Login = () => {
                 <button
                   type="button"
                   onClick={() => setShowForgot(false)}
-                  className="mt-5 w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3 text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
+                  className="mt-6 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
                 >
-                  Done
+                  Got it — I'll contact the Admin
                 </button>
+                <p className="mt-3 text-center text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
+                  Press Esc or click outside to close
+                </p>
               </div>
             </motion.div>
           </motion.div>
