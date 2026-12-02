@@ -72,7 +72,7 @@ export const Login = () => {
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) {
-      toast.add("Enter both your email address and password", "warning");
+      toast.add("Enter email and password.", "warning");
       return;
     }
 
@@ -83,11 +83,11 @@ export const Login = () => {
       // Forced first-login password change (admin-created accounts + admin
       // resets): land on the change-password screen, portal stays locked.
       if (user?.mustChangePassword) {
-        toast.add("Password set required — your Admin issued a temporary password.", "warning");
+        toast.add("Set your temporary password to continue.", "warning");
         navigate({ to: "/change-password", replace: true });
         return;
       }
-      toast.add("Login successful. Welcome back.", "success");
+      // Success = landing on the portal itself; no toast noise.
       const actualRole = String(user.role).toLowerCase();
       navigate({
         to:
@@ -109,15 +109,10 @@ export const Login = () => {
         : account.role === "admin"
           ? "admin"
           : "student";
+    // Silent fill — feedback happens only when "Access Portal" is clicked.
     setEmail(account.email);
     setRole(portalRole);
     setPassword(account.demoPassword || "");
-    toast.add(
-      account.demoPassword
-        ? `${account.name} selected — password auto-filled. Hit "Access Portal" to sign in.`
-        : "Account selected. Enter its password to continue.",
-      account.demoPassword ? "success" : "warning",
-    );
   };
 
   // Prefer the public demo-accounts endpoint; fall back to the locally cached
@@ -223,10 +218,8 @@ export const Login = () => {
                     Excel.
                   </span>
                 </h2>
-                <p className="text-purple-200 mt-4 max-w-sm leading-relaxed text-sm md:text-base font-medium">
-                  Deliver secure, scalable, and intelligent assessments with automated grading,
-                  real-time analytics, and seamless learning experiences—all from one enterprise
-                  platform.
+                <p className="mt-4 max-w-xs text-sm font-medium text-purple-200/90">
+                  Assessments, learning and analytics — one platform.
                 </p>
               </motion.div>
             </div>
@@ -239,9 +232,6 @@ export const Login = () => {
                 <h3 className="text-3xl md:text-4xl font-display font-black text-neutral-900 dark:text-white tracking-tight">
                   Welcome Back
                 </h3>
-                <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2 font-medium">
-                  Select your portal and enter your credentials to continue.
-                </p>
               </div>
 
               <form onSubmit={handleLoginSubmit} className="space-y-5">
@@ -281,7 +271,7 @@ export const Login = () => {
                 {/* Email Input */}
                 <div className="space-y-2">
                   <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-200 ml-1">
-                    Institutional Email
+                    Email
                   </label>
                   <div className="relative group">
                     <input
@@ -295,7 +285,7 @@ export const Login = () => {
                             ? "admin@xebia.com"
                             : "student.name@xebia-student.com"
                       }
-                      className="w-full px-5 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-2xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm placeholder:text-neutral-400 dark:placeholder:text-neutral-500 font-medium"
+                      className="w-full px-5 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm placeholder:text-neutral-400 dark:placeholder:text-neutral-500 font-medium"
                     />
                   </div>
                 </div>
@@ -325,7 +315,7 @@ export const Login = () => {
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="current-password"
                       required
-                      className="w-full px-5 pr-14 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-2xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm"
+                      className="w-full px-5 pr-14 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm"
                     />
                     <button
                       type="button"
@@ -345,7 +335,7 @@ export const Login = () => {
                   whileTap={{ scale: 0.98 }}
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-4 px-6 bg-gradient-to-r from-[#6C1D5F] to-[#84117C] text-white rounded-2xl text-sm font-black uppercase tracking-wide transition-all shadow-[0_8px_30px_rgb(108,29,95,0.3)] flex items-center justify-center gap-2 cursor-pointer overflow-hidden relative group"
+                  className="w-full py-4 px-6 bg-gradient-to-r from-[#6C1D5F] to-[#84117C] text-white rounded-xl text-sm font-black uppercase tracking-wide transition-all shadow-[0_8px_30px_rgb(108,29,95,0.3)] flex items-center justify-center gap-2 cursor-pointer overflow-hidden relative group"
                 >
                   <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
                   <span className="relative z-10">
@@ -428,7 +418,7 @@ export const Login = () => {
                             {s.name.split(" ")[0]}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#a0c0bc] truncate font-medium">
-                            Student portal
+                            Student
                           </p>
                         </div>
                       </motion.button>
@@ -458,7 +448,7 @@ export const Login = () => {
                             {a.name || "Admin User"}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
-                            System Admin
+                            Admin
                           </p>
                         </div>
                       </motion.button>
@@ -466,11 +456,6 @@ export const Login = () => {
                   </div>
                 </div>
 
-                {/* No public sign-up: accounts are provisioned by Admins only */}
-                <p className="text-[10px] text-neutral-400 dark:text-neutral-500 text-center font-medium leading-relaxed px-4">
-                  Accounts are created by your administrator — there is no public sign-up.
-                  Contact your Administrator for new Trainer or Student account access.
-                </p>
               </div>
             </div>
           </div>
@@ -519,37 +504,14 @@ export const Login = () => {
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/15">
                     <KeyRound className="h-6 w-6 text-white" />
                   </div>
-                  <div>
-                    <h3 className="text-xl font-black leading-tight text-white">Forgot your password?</h3>
-                    <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/70">
-                      Admin-assisted reset · no OTP, no SMS
-                    </p>
-                  </div>
+                  <h3 className="text-xl font-black leading-tight text-white">Reset your password</h3>
                 </div>
               </div>
 
-              <div className="px-7 pb-7 pt-5">
-                {/* How it works — step timeline */}
-                <ol className="mb-6">
-                  {[
-                    "Contact your LMS Administrator on the details below.",
-                    "Share your registered email and full name — the Admin verifies your identity.",
-                    "The Admin resets your password and shares a temporary one.",
-                    "Sign in with it — you'll be asked to set your own password immediately.",
-                  ].map((step, i, arr) => (
-                    <li key={i} className="relative flex items-start gap-3.5 pb-4 last:pb-0">
-                      {i < arr.length - 1 && (
-                        <span className="absolute bottom-0 left-[11px] top-6 w-px bg-gray-200 dark:bg-[#2e2e3e]" />
-                      )}
-                      <span className="relative z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6C1D5F] to-[#84117C] text-[10px] font-black text-white shadow-sm">
-                        {i + 1}
-                      </span>
-                      <p className="pt-0.5 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
-                        {step}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
+              <div className="px-7 pb-7 pt-6">
+                <p className="mb-4 text-[13px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
+                  Your Admin verifies your identity and resets your password — reach them on:
+                </p>
 
                 {/* Support contact rows */}
                 <div className="space-y-2.5">
@@ -613,13 +575,10 @@ export const Login = () => {
                 <button
                   type="button"
                   onClick={() => setShowForgot(false)}
-                  className="mt-6 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
+                  className="mt-5 w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3 text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
                 >
-                  Got it — I'll contact the Admin
+                  Done
                 </button>
-                <p className="mt-3 text-center text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
-                  Press Esc or click outside to close
-                </p>
               </div>
             </motion.div>
           </motion.div>
