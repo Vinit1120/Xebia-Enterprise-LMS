@@ -87,7 +87,7 @@ export const Login = () => {
         navigate({ to: "/change-password", replace: true });
         return;
       }
-      // Success = landing on the portal itself; no toast noise.
+      toast.add("Login successful. Welcome back.", "success");
       const actualRole = String(user.role).toLowerCase();
       navigate({
         to:
@@ -109,10 +109,15 @@ export const Login = () => {
         : account.role === "admin"
           ? "admin"
           : "student";
-    // Silent fill — feedback happens only when "Access Portal" is clicked.
     setEmail(account.email);
     setRole(portalRole);
     setPassword(account.demoPassword || "");
+    toast.add(
+      account.demoPassword
+        ? `${account.name} selected — password filled. Hit "Access Portal".`
+        : `${account.name} selected — enter its password to continue.`,
+      account.demoPassword ? "success" : "warning",
+    );
   };
 
   // Prefer the public demo-accounts endpoint; fall back to the locally cached
