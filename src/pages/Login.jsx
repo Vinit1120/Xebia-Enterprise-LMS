@@ -286,14 +286,15 @@ export const Login = () => {
                   <div className="relative group">
                     <input
                       type="email"
+                      autoComplete="username"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={
                         role === "teacher"
-                          ? "evelyn.stone@xebia-academy.com"
+                          ? "trainer.name@xebia.com"
                           : role === "admin"
                             ? "admin@xebia.com"
-                            : "student.name@xebia-student.com"
+                            : "student.name@xebia.com"
                       }
                       className="w-full px-5 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm placeholder:text-neutral-400 dark:placeholder:text-neutral-500 font-medium"
                     />
