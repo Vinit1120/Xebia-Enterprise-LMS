@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
 import { useLMS } from "@/context/LMSContext";
-import { useEffect, useState } from "react";
+import { getActiveToken } from "../services/api";
+import { useLayoutEffect, useState } from "react";
 
 export const Route = createFileRoute("/trainer")({
   component: TrainerLayout,
@@ -12,18 +13,28 @@ function TrainerLayout() {
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
+  // useLayoutEffect (not useEffect): gate decided BEFORE first paint, so the
+  // `return null` first render never shows as a white flash after login.
+  useLayoutEffect(() => {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mounted) return;
-    if (currentUser?.mustChangePassword) {
+    // Forced first-login password change (admin-created accounts + admin
+    // resets): redirect to the change-password screen until it's completed.
+    if (
+      typeof window !== "undefined" &&
+      localStorage.getItem("lms_mcp") === "1" &&
+      getActiveToken()
+    ) {
       navigate({ to: "/change-password", replace: true });
-    } else if (
+      return;
+    }
+    if (
       !currentUser ||
       currentUser.role !== "teacher" ||
-      !localStorage.getItem("lms_token")
+      !getActiveToken()
     ) {
       navigate({ to: "/", replace: true });
     }
@@ -33,8 +44,7 @@ function TrainerLayout() {
     !mounted ||
     !currentUser ||
     currentUser.role !== "teacher" ||
-    currentUser.mustChangePassword ||
-    (typeof window !== "undefined" && !window.localStorage.getItem("lms_token"))
+    (typeof window !== "undefined" && !getActiveToken())
   ) {
     return null; // Don't render layout while mounting or redirecting
   }
