@@ -22,6 +22,16 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
+// The support mail row must ALWAYS render in the Student/Trainer forgot
+// popup (user rule: "mail wala rakho") — this fallback keeps it visible even
+// before the public support-contact endpoint resolves or if it is unreachable.
+const DEFAULT_SUPPORT_CONTACT = {
+  supportEmail: "admin@xebia.com",
+  supportPhone: null,
+  supportWhatsapp: null,
+  note: "Accounts are created and managed by the Admin. For a password reset, contact the Admin on the details below — they will verify your identity before resetting.",
+};
+
 export const Login = () => {
   const { login, teachers, students, theme, toggleTheme } = useLMS();
   const [email, setEmail] = useState("");
@@ -34,7 +44,7 @@ export const Login = () => {
   // Forgot Password: admin-assisted reset (no OTP/SMS) — the modal shows the
   // Admin-configured support contact (email/phone/WhatsApp).
   const [showForgot, setShowForgot] = useState(false);
-  const [supportContact, setSupportContact] = useState(null);
+  const [supportContact, setSupportContact] = useState(DEFAULT_SUPPORT_CONTACT);
   // Show/hide toggle for the password field.
   const [showPassword, setShowPassword] = useState(false);
   // Forgot Password — the ADMIN tab gets the self-service recovery-code flow
@@ -81,7 +91,7 @@ export const Login = () => {
     setShowForgot(true);
     AuthService.getSupportContact()
       .then((contact) => setSupportContact(contact))
-      .catch(() => setSupportContact(null)); // fallback view degrades gracefully
+      .catch(() => setSupportContact(DEFAULT_SUPPORT_CONTACT)); // mail row stays visible
   };
 
   const closeForgot = () => {
@@ -156,17 +166,13 @@ export const Login = () => {
     closeForgot();
   };
 
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
-    if (!email || !password) {
-      toast.add("Enter email and password.", "warning");
-      return;
-    }
-
+  // Shared sign-in runner — used by the form submit AND the Quick Access
+  // one-click cards (direct login). Identical behaviour for both paths.
+  const runLogin = async (mail, pass, portalRole) => {
     setIsSubmitting(true);
     try {
       // The selected portal tab is validated server-side against the account.
-      const user = await login(email, password, role);
+      const user = await login(mail, pass, portalRole);
       // Forced first-login password change (admin-created accounts + admin
       // resets): land on the change-password screen, portal stays locked.
       if (user?.mustChangePassword) {
@@ -187,9 +193,20 @@ export const Login = () => {
     }
   };
 
-  // One-click demo sign-in: switches the portal tab, auto-fills the seeded
-  // email and (while quick access is enabled) the demo password.
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    if (!email || !password) {
+      toast.add("Enter email and password.", "warning");
+      return;
+    }
+    await runLogin(email, password, role);
+  };
+
+  // One-click demo sign-in (DIRECT login): the Quick Access card switches the
+  // portal tab, fills the seeded credentials and signs straight in. Cards
+  // without a demo password still just auto-fill so the user can type it.
   const handleQuickLogin = (account) => {
+    if (isSubmitting) return;
     const portalRole =
       account.role === "teacher" || account.role === "trainer"
         ? "teacher"
@@ -199,12 +216,11 @@ export const Login = () => {
     setEmail(account.email);
     setRole(portalRole);
     setPassword(account.demoPassword || "");
-    toast.add(
-      account.demoPassword
-        ? `${account.name} selected — password filled. Hit "Access Portal".`
-        : `${account.name} selected — enter its password to continue.`,
-      account.demoPassword ? "success" : "warning",
-    );
+    if (!account.demoPassword) {
+      toast.add(`${account.name} selected — enter its password to continue.`, "warning");
+      return;
+    }
+    runLogin(account.email, account.demoPassword, portalRole);
   };
 
   // Prefer the public demo-accounts endpoint; fall back to the locally cached
