@@ -59,8 +59,9 @@ export const Login = () => {
   const [supportContact, setSupportContact] = useState(DEFAULT_SUPPORT_CONTACT);
   // Show/hide toggle for the password field.
   const [showPassword, setShowPassword] = useState(false);
-  // Forgot Password — the ADMIN tab gets the self-service recovery-code flow
-  // (verify -> set -> done); Student/Trainer tabs get the contact-admin view.
+  // Forgot Password — the ADMIN tab gets the DIRECT self-service recovery-code
+  // flow (verify -> set -> done, no contact-admin detour); Student/Trainer tabs
+  // get one simple view: "to reset your password, contact your Admin" + details.
   const [forgotStep, setForgotStep] = useState("verify");
   const [recEmail, setRecEmail] = useState("");
   const [recCode, setRecCode] = useState("");
@@ -606,10 +607,10 @@ export const Login = () => {
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
             onClick={closeForgot}
           >
-            {/* Forgot-password popup (role-aware): ADMIN tab -> self-service
-                recovery-code flow (verify -> set -> done); Student/Trainer tabs
-                -> compact contact-admin view. my-auto + max-h keeps it fully
-                visible on short viewports. Esc / backdrop / X all close it. */}
+            {/* Forgot-password popup (role-aware): ADMIN tab -> DIRECT recovery-
+                code flow (verify -> set -> done). Student/Trainer tabs -> one
+                simple contact-admin view. my-auto + max-h keeps it fully visible
+                on short viewports. Esc / backdrop / X all close it. */}
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -688,13 +689,6 @@ export const Login = () => {
                       className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99] disabled:opacity-60"
                     >
                       {recBusy ? "Verifying…" : "Verify Code"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setForgotStep("contact")}
-                      className="w-full cursor-pointer text-center text-[12px] font-semibold text-neutral-400 transition-colors hover:text-[#6C1D5F] dark:hover:text-[#D4A0D0]"
-                    >
-                      Don't have a recovery code? Contact the Admin
                     </button>
                   </form>
                 )}
@@ -816,13 +810,11 @@ export const Login = () => {
                   </div>
                 )}
 
-                {/* CONTACT ADMIN — default for Student/Trainer tabs; fallback for Admin */}
+                {/* CONTACT ADMIN — Student/Trainer tabs: simple contact-admin view */}
                 {forgotStep === "contact" && (
                   <>
                     <p className="mb-3 text-[13px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
-                      {role === "admin"
-                        ? "Your Admin can issue a fresh recovery code or reset your password directly — on these details:"
-                        : "Your Admin resets Student and Trainer passwords after verifying your identity — reach them on:"}
+                      To reset your password, please contact your Admin.
                     </p>
 
                 {/* Support contact rows */}
@@ -877,25 +869,8 @@ export const Login = () => {
                       </p>
                     </div>
                   )}
-                  {supportContact?.note && (
-                    <p className="px-1 text-[11px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
-                      {supportContact.note}
-                    </p>
-                  )}
                 </div>
 
-                {role === "admin" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForgotStep("verify");
-                      setRecError("");
-                    }}
-                    className="mt-4 w-full cursor-pointer rounded-xl border border-neutral-200 py-3 text-[12px] font-bold text-neutral-500 transition-all hover:border-[#6C1D5F] hover:text-[#6C1D5F] dark:border-[#2e2e3e] dark:text-neutral-400 dark:hover:border-[#84117C] dark:hover:text-[#D4A0D0]"
-                  >
-                    ← I have a recovery code
-                  </button>
-                )}
                   </>
                 )}
               </div>
