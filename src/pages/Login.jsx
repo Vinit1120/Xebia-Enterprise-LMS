@@ -26,7 +26,7 @@ import { motion, AnimatePresence } from "framer-motion";
 // unreachable (backend down / gateway flap / preview edge error), the cards
 // STILL render from this list — same public seeded info the endpoint exposes.
 const FALLBACK_DEMO_ACCOUNTS = [
-  { name: "Admin User", email: "admin@xebia.com", role: "admin", avatar: null, demoPassword: "Admin@123456" },
+  { name: "Admin", email: "admin@xebia.com", role: "admin", avatar: null, demoPassword: "Admin@123456" },
   { name: "Manish", email: "manish@xebia.com", role: "teacher", avatar: "https://i.pravatar.cc/150?u=manish", demoPassword: "Trainer@123456" },
   { name: "Mritunjai", email: "mritunjai@xebia.com", role: "teacher", avatar: "https://i.pravatar.cc/150?u=mritunjai", demoPassword: "Trainer@123456" },
   { name: "Vijay", email: "vijay@xebia.com", role: "student", avatar: "https://i.pravatar.cc/150?u=vijay", demoPassword: "Student@123456" },
@@ -42,6 +42,44 @@ const DEFAULT_SUPPORT_CONTACT = {
   supportPhone: null,
   supportWhatsapp: null,
   note: "Accounts are created and managed by the Admin. For a password reset, contact the Admin on the details below — they will verify your identity before resetting.",
+};
+
+// Quick-access avatar bubble: seeded photos come from an external service —
+// when an image is missing or fails to load we fall back to a clean
+// role-tinted initials circle, so a card NEVER renders a broken image.
+const AVATAR_TONES = {
+  trainer: "from-[#84117C] to-[#6C1D5F]",
+  student: "from-[#01AC9F] to-[#01786E]",
+  admin: "from-[#84117C] to-[#6C1D5F]",
+};
+
+const AvatarBubble = ({ name, avatar, tone = "trainer" }) => {
+  const [failed, setFailed] = useState(false);
+  const initials =
+    String(name || "")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join("") || "A";
+  if (avatar && !failed) {
+    return (
+      <img
+        src={avatar}
+        className="w-8 h-8 rounded-full shadow-sm object-cover shrink-0"
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <div
+      className={`w-8 h-8 rounded-full shadow-sm shrink-0 bg-gradient-to-br ${AVATAR_TONES[tone]} flex items-center justify-center text-white font-bold text-[10px]`}
+    >
+      {initials}
+    </div>
+  );
 };
 
 export const Login = () => {
@@ -496,15 +534,10 @@ export const Login = () => {
                         onClick={() => handleQuickLogin({ ...t, role: t.role || "teacher" })}
                         className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a2e]/60 backdrop-blur-sm border border-white/60 dark:border-[#6C1D5F]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#6C1D5F] dark:hover:border-[#84117C] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
                       >
-                        <img
-                          src={t.avatar}
-                          className="w-8 h-8 rounded-full shadow-sm"
-                          alt=""
-                          referrerPolicy="no-referrer"
-                        />
+                        <AvatarBubble name={t.name} avatar={t.avatar} tone="trainer" />
                         <div className="truncate flex-1">
                           <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#6C1D5F] dark:group-hover:text-[#D4A0D0] transition-colors">
-                            {t.name.split(" ")[1] || t.name.split(" ")[0]}
+                            {t.name.split(" ")[0]}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#b0a0b0] truncate font-medium">
                             Trainer
@@ -534,12 +567,7 @@ export const Login = () => {
                         onClick={() => handleQuickLogin({ ...s, role: "student" })}
                         className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#1a2a28]/60 backdrop-blur-sm border border-white/60 dark:border-[#01AC9F]/30 hover:bg-white dark:hover:bg-[#1e3532] hover:border-[#01AC9F] dark:hover:border-[#01AC9F] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
                       >
-                        <img
-                          src={s.avatar}
-                          className="w-8 h-8 rounded-full shadow-sm"
-                          alt=""
-                          referrerPolicy="no-referrer"
-                        />
+                        <AvatarBubble name={s.name} avatar={s.avatar} tone="student" />
                         <div className="truncate flex-1">
                           <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#01AC9F] dark:group-hover:text-[#5EDED4] transition-colors">
                             {s.name.split(" ")[0]}
@@ -557,7 +585,7 @@ export const Login = () => {
                     <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-extrabold uppercase tracking-wider ml-1">
                       Admins
                     </p>
-                    {(demoAdmins.length ? demoAdmins : [{ name: "Admin User", email: "admin@xebia.com", role: "admin" }]).map((a) => (
+                    {(demoAdmins.length ? demoAdmins : [{ name: "Admin", email: "admin@xebia.com", role: "admin" }]).map((a) => (
                       <motion.button
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -567,15 +595,13 @@ export const Login = () => {
                         onClick={() => handleQuickLogin(a)}
                         className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a30]/60 backdrop-blur-sm border border-white/60 dark:border-[#84117C]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#84117C] dark:hover:border-[#FFACE8] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
                       >
-                        <div className="w-8 h-8 rounded-full shadow-sm bg-gradient-to-br from-[#84117C] to-[#6C1D5F] flex items-center justify-center text-white font-bold text-[10px]">
-                          {(a.name || "A").charAt(0).toUpperCase()}
-                        </div>
+                        <AvatarBubble name={a.name || "Admin"} avatar={a.avatar} tone="admin" />
                         <div className="truncate flex-1">
                           <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#84117C] dark:group-hover:text-[#FFACE8] transition-colors">
-                            {a.name || "Admin User"}
+                            {a.name || "Admin"}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
-                            System Admin
+                            System Administrator
                           </p>
                         </div>
                       </motion.button>

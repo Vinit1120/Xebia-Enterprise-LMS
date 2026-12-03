@@ -190,7 +190,7 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
       ? currentUser?.name || "Student"
       : portalType === "trainer"
         ? currentUser?.name || "Trainer User"
-        : adminProfile?.name || "Admin User";
+        : adminProfile?.name || "Admin";
   const initials = profileName
     .split(" ")
     .map((n) => n[0])
