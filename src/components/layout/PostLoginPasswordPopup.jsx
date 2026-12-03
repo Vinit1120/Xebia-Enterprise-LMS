@@ -14,7 +14,7 @@ const MARKER = "lms_pw_popup";
  * signs in with (a) a temporary password set by an Admin (mustChangePassword)
  * or (b) a password they just set through recovery-code self-service
  * (justRecovered). NOTHING is forced — the popup only offers an optional
- * change. "Maybe later" dismisses it; while the flag persists the reminder
+ * change. "Not Now" dismisses it; while the flag persists the reminder
  * returns on every next login. The change itself also works any time from
  * Settings -> Security & Password.
  */
@@ -47,12 +47,12 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
   const recovered = !temp && !!info.recovered;
   const isAdmin = portalType === "admin";
 
-  const title = temp ? "Temporary password active" : "Account recovered";
+  const title = temp ? "Temporary Password in Use" : "Account Recovery Complete";
   const message = temp
     ? isAdmin
-      ? "An Admin reset your password, so you are signed in with a temporary one. Change it now — or keep working and change it later in Settings → Security & Password."
-      : "Your Admin set this password for you. Change it now — or keep working and change it later in Settings → Security & Password."
-    : "You recovered your account with your recovery code and set a new password. Change it again now — or later in Settings → Security & Password.";
+      ? "An administrator has reset your account password. You are currently signed in with a temporary password, and we recommend that you change it now. You may also change it at any time under Settings \u2192 Security & Password."
+      : "Your account was issued a temporary password by your administrator. For security, we recommend that you change it now. You may also change it at any time under Settings \u2192 Security & Password."
+    : "Your account was recovered successfully using your recovery code, and your new password is now active. For continued security, you may change this password again at any time under Settings \u2192 Security & Password.";
 
   const close = () => {
     setInfo(null);
@@ -65,18 +65,18 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
   const submit = async (event) => {
     event.preventDefault();
     if (next.length < 12 || next.length > 72) {
-      toast.add("Your new password must be 12–72 characters.", "warning");
+      toast.add("Your new password must be between 12 and 72 characters.", "warning");
       return;
     }
     if (next !== confirm) {
-      toast.add("The new passwords do not match.", "warning");
+      toast.add("The password confirmation does not match.", "warning");
       return;
     }
     if (next === current) {
       toast.add(
         temp
-          ? "The new password must differ from the temporary password."
-          : "The new password must differ from the current password.",
+          ? "Your new password must differ from your temporary password."
+          : "Your new password must differ from your current password.",
         "warning",
       );
       return;
@@ -87,12 +87,15 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
       // session ends — the user signs in with the new password (same pattern
       // as the Settings tab and the /change-password page).
       await AuthService.changePassword(current, next);
-      toast.add("Password updated successfully! Sign in with your new password.", "success");
+      toast.add(
+        "Password updated successfully. Please sign in with your new password.",
+        "success",
+      );
       close();
       logout();
       navigate({ to: "/" });
     } catch (error) {
-      toast.add(error?.message || "Could not change password.", "error");
+      toast.add(error?.message || "We could not update your password. Please try again.", "error");
     } finally {
       setSaving(false);
     }
@@ -132,10 +135,10 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
               <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{message}</p>
               <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
                 <button type="button" onClick={close} className={ghostBtnCls}>
-                  {recovered ? "Got it" : "Maybe later"}
+                  {recovered ? "Continue" : "Not Now"}
                 </button>
                 <button type="button" onClick={() => setStep("form")} className={primaryBtnCls}>
-                  Change password
+                  Change Password
                 </button>
               </div>
             </>
@@ -143,7 +146,7 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
             <form onSubmit={submit} className="space-y-3.5">
               <div>
                 <label className={labelCls}>
-                  {temp ? "Temporary password" : "Current password"}
+                  {temp ? "Temporary Password" : "Current Password"}
                 </label>
                 <input
                   type="password"
@@ -155,7 +158,7 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
                 />
               </div>
               <div>
-                <label className={labelCls}>New password</label>
+                <label className={labelCls}>New Password</label>
                 <input
                   type="password"
                   className={inputCls}
@@ -164,10 +167,12 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
                   autoComplete="new-password"
                   required
                 />
-                <p className="mt-1 text-[11px] text-zinc-400">12–72 characters</p>
+                <p className="mt-1 text-[11px] text-zinc-400">
+                  Minimum 12 characters, maximum 72.
+                </p>
               </div>
               <div>
-                <label className={labelCls}>Confirm new password</label>
+                <label className={labelCls}>Confirm New Password</label>
                 <input
                   type="password"
                   className={inputCls}
@@ -187,7 +192,7 @@ export function PostLoginPasswordPopup({ portalType = "student" }) {
                   className={`inline-flex items-center justify-center gap-2 ${primaryBtnCls}`}
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {saving ? "Updating…" : "Set new password"}
+                  {saving ? "Updating…" : "Update Password"}
                 </button>
               </div>
             </form>
