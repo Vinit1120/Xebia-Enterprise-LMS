@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Users,
@@ -642,13 +643,11 @@ export default function UserManagement() {
                 className={`flex items-center justify-between gap-3 p-4 sm:p-5 hover:bg-gray-50 dark:hover:bg-[#1a1a2e] transition-colors ${user.active === false ? "opacity-70" : ""}`}
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-[#6C1D5F]/10 text-[#6C1D5F] dark:text-[#84117C] flex items-center justify-center shrink-0 font-bold text-sm overflow-hidden">
-                    {user.avatar ? (
-                      <img src={user.avatar} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" onError={(e) => { e.target.style.display = "none"; }} />
-                    ) : (
-                      getInitials(user.name)
-                    )}
-                  </div>
+                  <UserAvatar
+                    name={user.name}
+                    src={user.avatar}
+                    className="w-11 h-11 rounded-xl bg-[#6C1D5F]/10 text-[#6C1D5F] dark:text-[#84117C] shrink-0 font-bold text-sm"
+                  />
                   <div className="min-w-0">
                     <p className="font-bold text-gray-900 dark:text-white text-[15px] truncate">
                       {user.name}

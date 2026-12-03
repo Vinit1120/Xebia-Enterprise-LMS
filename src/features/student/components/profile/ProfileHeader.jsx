@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useLMS } from "@/context/LMSContext";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 /**
  * Profile hero card with avatar, name, role badges, and action buttons.
@@ -77,19 +78,11 @@ export function ProfileHeader() {
       <CardContent className="relative z-10 p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
           {/* Avatar */}
-          <div className="flex-shrink-0 h-24 w-24 rounded-full bg-primary/10 border-4 border-background shadow-lg flex items-center justify-center text-3xl font-bold text-primary overflow-hidden">
-            {currentUser.avatar ? (
-              <img
-                src={currentUser.avatar}
-                alt={displayName}
-                className="h-full w-full object-cover"
-              />
-            ) : initials ? (
-              initials
-            ) : (
-              <User className="h-10 w-10" />
-            )}
-          </div>
+          <UserAvatar
+            name={displayName}
+            src={currentUser.avatar}
+            className="flex-shrink-0 h-24 w-24 rounded-full bg-primary/10 border-4 border-background shadow-lg text-3xl font-bold text-primary"
+          />
 
           {/* Name & Role */}
           <div className="flex-1 text-center sm:text-left">
