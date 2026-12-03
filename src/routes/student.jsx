@@ -21,16 +21,6 @@ function StudentLayout() {
 
   useLayoutEffect(() => {
     if (!mounted) return;
-    // Forced first-login password change (admin-created accounts + admin
-    // resets): redirect to the change-password screen until it's completed.
-    if (
-      typeof window !== "undefined" &&
-      localStorage.getItem("lms_mcp") === "1" &&
-      getActiveToken()
-    ) {
-      navigate({ to: "/change-password", replace: true });
-      return;
-    }
     if (
       !currentUser ||
       currentUser.role !== "student" ||

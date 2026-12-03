@@ -67,11 +67,6 @@ export const LMSProvider = ({ children }) => {
     // The login page uses the public demo-accounts endpoint instead.
     const token = typeof window !== "undefined" ? getActiveToken() : null;
     if (!token) return;
-    // Forced first-login password change pending: the backend only serves
-    // change-password/logout/state until it is done — fetching portal data
-    // now would just produce 403 noise.
-    if (localStorage.getItem("lms_mcp") === "1") return;
-
     const fetchBackendData = async () => {
       try {
         let users = await UserService.getUsers();
@@ -327,24 +322,30 @@ export const LMSProvider = ({ children }) => {
     // portalRole = the selected login tab; the backend validates the account
     // against it (a Student cannot sign in through the Admin portal).
     const result = await AuthService.login(email, password, portalRole);
-    const { token, mustChangePassword, ...user } = result;
+    const { token, mustChangePassword, justRecovered, ...user } = result;
     if (!token || !user.id || !user.role) {
       throw new Error("The authentication service returned an invalid response");
     }
     setActiveToken(token);
     localStorage.setItem("session", JSON.stringify({ ...user, mustChangePassword: !!mustChangePassword }));
-    // Forced first-login change (admin-created Student/Trainer accounts and
-    // admin password resets): the Login page redirects to /change-password
-    // and portal data fetching stays gated until the password is changed.
-    if (mustChangePassword) {
-      localStorage.setItem("lms_mcp", "1");
+    // Temporary-password policy: login is never blocked and the portal is
+    // never gated — changing the password is the user's choice (Settings ->
+    // Security & Password). Clear any legacy forced-change flag.
+    localStorage.removeItem("lms_mcp");
+    // One-shot marker for the portal's post-login popup (temporary password
+    // and/or recovery-code login). PostLoginPasswordPopup reads + clears it.
+    if (mustChangePassword || justRecovered) {
+      sessionStorage.setItem(
+        "lms_pw_popup",
+        JSON.stringify({ temp: !!mustChangePassword, recovered: !!justRecovered }),
+      );
     } else {
-      localStorage.removeItem("lms_mcp");
+      sessionStorage.removeItem("lms_pw_popup");
     }
     setCurrentUser(user);
     // Workspace data loads only now — authenticated for the first time.
     setDataVersion((v) => v + 1);
-    return { ...user, mustChangePassword: !!mustChangePassword };
+    return { ...user, mustChangePassword: !!mustChangePassword, justRecovered: !!justRecovered };
   };
 
   const logout = () => {

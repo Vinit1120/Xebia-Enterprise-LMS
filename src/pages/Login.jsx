@@ -189,13 +189,10 @@ export const Login = () => {
     try {
       // The selected portal tab is validated server-side against the account.
       const user = await login(mail, pass, portalRole);
-      // Forced first-login password change (admin-created accounts + admin
-      // resets): land on the change-password screen, portal stays locked.
-      if (user?.mustChangePassword) {
-        toast.add("Set your temporary password to continue.", "warning");
-        navigate({ to: "/change-password", replace: true });
-        return;
-      }
+      // Temporary-password / recovery logins are NOT forced anywhere — the
+      // portal shows the one-shot PostLoginPasswordPopup (optional change
+      // form); the password can also be changed any time from Settings ->
+      // Security & Password.
       toast.add("Login successful. Welcome back.", "success");
       const actualRole = String(user.role).toLowerCase();
       navigate({
