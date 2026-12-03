@@ -7,9 +7,9 @@ import com.xebia.userservice.model.User;
  * The ONLY user shape returned by the API. passwordHash can never leak:
  * it is not a component of this record at all.
  *
- * {@code tempPassword} is NON_NULL and populated ONLY in the single response
- * that creates an account or resets a password with a server-generated
- * password — directory/list endpoints never carry it.
+ * {@code tempPassword} and {@code recoveryCode} are NON_NULL and populated
+ * ONLY in the single response that creates an account / resets a password /
+ * rotates a recovery code — directory/list endpoints never carry them.
  */
 public record UserResponse(
         String id,
@@ -22,13 +22,18 @@ public record UserResponse(
         Integer averageScore,
         Integer assessmentsCompleted,
         boolean mustChangePassword,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String tempPassword) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) String tempPassword,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String recoveryCode) {
 
     public static UserResponse from(User user) {
-        return from(user, null);
+        return from(user, null, null);
     }
 
     public static UserResponse from(User user, String tempPassword) {
+        return from(user, tempPassword, null);
+    }
+
+    public static UserResponse from(User user, String tempPassword, String recoveryCode) {
         return new UserResponse(
                 user.getId(),
                 user.getName(),
@@ -40,6 +45,7 @@ public record UserResponse(
                 user.getAverageScore(),
                 user.getAssessmentsCompleted(),
                 Boolean.TRUE.equals(user.getMustChangePassword()),
-                tempPassword);
+                tempPassword,
+                recoveryCode);
     }
 }

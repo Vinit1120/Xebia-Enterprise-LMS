@@ -35,6 +35,7 @@ public class AuthService {
     private final PasswordResetAuditRepository passwordResetAuditRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final RecoveryService recoveryService;
     private final boolean quickAccessEnabled;
     private final String adminDemoPassword;
     private final String trainerDemoPassword;
@@ -45,6 +46,7 @@ public class AuthService {
             PasswordResetAuditRepository passwordResetAuditRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
+            RecoveryService recoveryService,
             @Value("${lms.auth.quick-access-enabled:true}") boolean quickAccessEnabled,
             @Value("${lms.seed.admin-password:Admin@123456}") String adminDemoPassword,
             @Value("${lms.seed.trainer-password:Trainer@123456}") String trainerDemoPassword,
@@ -53,6 +55,7 @@ public class AuthService {
         this.passwordResetAuditRepository = passwordResetAuditRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.recoveryService = recoveryService;
         this.quickAccessEnabled = quickAccessEnabled;
         this.adminDemoPassword = adminDemoPassword;
         this.trainerDemoPassword = trainerDemoPassword;
@@ -65,10 +68,10 @@ public class AuthService {
      * - Suspended accounts (active = false) are blocked with 403.
      * - When the Login page sends its selected portal tab as `role`, the
      *   account role must match (a Student cannot enter through Admin tab).
-     * - The response carries {@code mustChangePassword}: for admin-created
-     *   Student/Trainer accounts and after any Admin reset, the frontend
-     *   forces the change-password screen first (gateway enforces the rest).
-     *   Seeded demo accounts carry false and land directly on their portal.
+     * - The response carries {@code mustChangePassword} (informational — it
+     *   drives the portal's OPTIONAL "Temporary password" popup; nothing is
+     *   forced) and {@code justRecovered} (one-shot: set after a recovery-
+     *   code reset, drives the "Account recovered" popup, cleared here).
      */
     public LoginResponse login(String email, String rawPassword, String portalRole) {
         User user = userRepository.findByEmailIgnoreCase(email == null ? "" : email.trim().toLowerCase(Locale.ROOT))
@@ -89,7 +92,15 @@ public class AuthService {
                         "This account cannot sign in to the " + capitalize(normalizedPortal) + " portal");
             }
         }
-        return LoginResponse.from(jwtTokenService.issue(user), jwtTokenService.expiresInSeconds(), user);
+        LoginResponse response =
+                LoginResponse.from(jwtTokenService.issue(user), jwtTokenService.expiresInSeconds(), user);
+        if (Boolean.TRUE.equals(user.getJustRecovered())) {
+            // One-shot marker consumed by THIS login (the portal shows its
+            // "Account recovered" popup once, then the flag never fires again).
+            user.setJustRecovered(false);
+            userRepository.save(user);
+        }
+        return response;
     }
 
     /** Public Quick-Access metadata (safe fields only) for the seeded demo accounts. */
@@ -135,14 +146,17 @@ public class AuthService {
     }
 
     /**
-     * Admin-initiated password reset (the ONLY recovery path — there is no
-     * public "forgot password" flow, no OTP, no email/SMS service).
+     * Admin-initiated password reset. Student/Trainer recovery stays
+     * Admin-assisted (contact-admin flow); Admin accounts ALSO have
+     * self-service recovery codes — see RecoveryService. No OTP, no email/SMS.
      *
      * - Password omitted  -> secure server-generated temporary password,
      *   returned EXACTLY ONCE in the result (never stored/logged).
      * - Password supplied -> used as-is (Admin already knows it).
-     * - Student/Trainer   -> {@code mustChangePassword = true} (forced first
-     *   login change). Admin accounts are exempt (separate policy).
+     * - {@code mustChangePassword = true} for EVERY role — informational only
+     *   (post-login popup + badge); the temporary password is never enforced.
+     * - Admin targets get a ROTATED recovery code (plaintext in the result,
+     *   shown once; the previous code stops working immediately).
      * - {@code tokenVersion} is bumped => all existing sessions/tokens of the
      *   target user are rejected immediately (gateway auth-state check).
      * - Every reset is written to the PasswordResetAudit trail.
@@ -157,16 +171,25 @@ public class AuthService {
         validatePassword(password);
 
         user.setPasswordHash(passwordEncoder.encode(password));
-        boolean forceChange = !"admin".equals(normalizeRole(user.getRole()));
-        user.setMustChangePassword(forceChange);
+        // Informational for EVERY role: drives the post-login popup + "Set
+        // password" badge. Nothing is enforced — the user changes the password
+        // when they want, from Settings -> Security & Password.
+        user.setMustChangePassword(true);
         user.setTokenVersion(tokenVersionOf(user) + 1);
+        // Admin targets also get a ROTATED recovery code (the old code dies at
+        // once). Student/Trainer passwords stay Admin-assisted — no codes.
+        String recoveryCode = "admin".equals(normalizeRole(user.getRole()))
+                ? recoveryService.issueCode(user)
+                : null;
         userRepository.save(user);
 
         passwordResetAuditRepository.save(new PasswordResetAudit(
                 adminId, adminEmail, user.getId(), user.getEmail(), user.getRole(),
-                java.time.Instant.now().toString()));
+                "admin-reset", java.time.Instant.now().toString()));
 
-        return generated ? PasswordResetResult.generated(password) : PasswordResetResult.explicit(forceChange);
+        return generated
+                ? PasswordResetResult.generated(password, recoveryCode)
+                : PasswordResetResult.explicit(recoveryCode);
     }
 
     /**

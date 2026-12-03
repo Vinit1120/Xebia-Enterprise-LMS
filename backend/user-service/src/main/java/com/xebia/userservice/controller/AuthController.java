@@ -7,9 +7,12 @@ import com.xebia.userservice.dto.LoginRequest;
 import com.xebia.userservice.dto.LoginResponse;
 import com.xebia.userservice.dto.PasswordChangeRequest;
 import com.xebia.userservice.dto.PasswordResetResult;
+import com.xebia.userservice.dto.RecoveryResetRequest;
+import com.xebia.userservice.dto.RecoveryVerifyRequest;
 import com.xebia.userservice.model.SupportSettings;
 import com.xebia.userservice.security.JwtTokenService;
 import com.xebia.userservice.service.AuthService;
+import com.xebia.userservice.service.RecoveryService;
 import com.xebia.userservice.service.SettingsService;
 import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
@@ -27,14 +30,17 @@ public class AuthController {
     private final AuthService authService;
     private final SettingsService settingsService;
     private final JwtTokenService jwtTokenService;
+    private final RecoveryService recoveryService;
 
     @Value("${lms.auth.quick-access-enabled:true}")
     private boolean quickAccessEnabled;
 
-    public AuthController(AuthService authService, SettingsService settingsService, JwtTokenService jwtTokenService) {
+    public AuthController(AuthService authService, SettingsService settingsService, JwtTokenService jwtTokenService,
+                          RecoveryService recoveryService) {
         this.authService = authService;
         this.settingsService = settingsService;
         this.jwtTokenService = jwtTokenService;
+        this.recoveryService = recoveryService;
     }
 
     /**
@@ -71,9 +77,32 @@ public class AuthController {
     }
 
     /**
-     * Admin password reset for any account — the ONLY recovery path (there is
-     * no public forgot-password flow: users contact the Admin, whose support
-     * contact is configured in the admin console and shown on the Login page).
+     * Recovery step 1 (PUBLIC — Admin self-service, ₹0, no OTP/email/SMS):
+     * verify email + recovery code -> single-use resetToken (10 minutes).
+     * Admin-only by design; rate limited (5 failures -> 15 minute lock, 429).
+     */
+    @PostMapping("/recovery/verify")
+    public Map<String, Object> recoveryVerify(@RequestBody RecoveryVerifyRequest request) {
+        return recoveryService.verify(request.email(), request.code());
+    }
+
+    /**
+     * Recovery step 2 (PUBLIC): set a brand-new password with the single-use
+     * resetToken. Clears mustChangePassword, marks the account "just
+     * recovered" (one-shot portal popup) and bumps tokenVersion — all
+     * existing sessions die.
+     */
+    @PostMapping("/recovery/reset")
+    public Map<String, String> recoveryReset(@RequestBody RecoveryResetRequest request) {
+        return Map.of("message", recoveryService.reset(request.resetToken(), request.newPassword()));
+    }
+
+    /**
+     * Admin password reset for any account. Student/Trainer recovery stays
+     * Admin-assisted (contact-admin flow on the Login page); Admin accounts
+     * ALSO have self-service recovery codes — see /recovery/verify below.
+     * Every reset of an ADMIN target rotates its recovery code (plaintext
+     * shown once; the old code dies at once).
      *
      * Body { "newPassword": "..." } is OPTIONAL — omit it to have the backend
      * generate a secure temporary password. The response carries the
@@ -96,6 +125,23 @@ public class AuthController {
                 request == null ? null : request.newPassword(),
                 claims.getSubject(),
                 claims.get("email", String.class));
+    }
+
+    /**
+     * Admin console: rotate a user's recovery code. The OLD code stops working
+     * immediately; the fresh plaintext is returned EXACTLY ONCE. Recovery
+     * codes are ADMIN-ONLY — Student/Trainer targets get a 400.
+     */
+    @PostMapping("/admin/users/{userId}/recovery-code")
+    public Map<String, String> reissueRecoveryCode(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @PathVariable String userId) {
+        Claims claims = requireToken(authorization);
+        String role = claims.get("role", String.class);
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin authorization required");
+        }
+        return recoveryService.reissue(userId, claims.getSubject(), claims.get("email", String.class));
     }
 
     /**

@@ -14,10 +14,9 @@ function ChangePasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
-  // Forced first-login mode: the account was created by an Admin (or the
-  // Admin reset its password) and signed in with a temporary one. Until a
-  // personal password is set, NOTHING else on the platform is reachable —
-  // the backend only serves change-password/logout/state endpoints too.
+  // Legacy forced first-login mode: no longer triggered automatically (a
+  // temporary password no longer gates the portal), but kept working for
+  // direct access when the legacy lms_mcp flag is set.
   const forced =
     typeof window !== "undefined" && localStorage.getItem("lms_mcp") === "1";
 

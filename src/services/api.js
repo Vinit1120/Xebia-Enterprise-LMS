@@ -136,7 +136,12 @@ async function fetchApi(endpoint, options = {}) {
       const errorData = await response.json();
       errorMsg = errorData.message || errorMsg;
     } catch (e) {
-      // Not JSON — proxy/edge error page
+      // Not JSON — proxy/edge error page (sandbox wake-up, gateway flap).
+      // Say so plainly instead of the generic message so users know it is
+      // reachability, not their credentials.
+      if (response.status >= 500) {
+        errorMsg = "The server is temporarily unreachable — please try again in a moment.";
+      }
     }
     throw new Error(errorMsg);
   }
@@ -250,18 +255,39 @@ export const AuthService = {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
-  // Admin password reset (the only recovery path — no public forgot-password
-  // flow). newPassword OPTIONAL: omit/blank => backend generates a secure
-  // temporary password and returns it EXACTLY ONCE as { tempPassword }.
-  // Student/Trainer targets get mustChangePassword=true; all of the target's
-  // existing sessions are invalidated server-side.
+  // Admin password reset. newPassword OPTIONAL: omit/blank => backend
+  // generates a secure temporary password and returns it EXACTLY ONCE as
+  // { tempPassword }. The reset ALSO rotates the user's recovery code and
+  // returns it once as { recoveryCode }. Student/Trainer targets get
+  // mustChangePassword=true; all existing sessions are invalidated.
   setUserPassword: (userId, newPassword) =>
     fetchApi(`/v1/auth/admin/users/${userId}/password`, {
       method: "POST",
       body: JSON.stringify(newPassword ? { newPassword } : {}),
     }),
+  // Admin: rotate a user's recovery code manually (old code stops working).
+  reissueRecoveryCode: (userId) =>
+    fetchApi(`/v1/auth/admin/users/${userId}/recovery-code`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  // Self-service recovery (₹0 — no OTP/email/SMS): verify email + recovery
+  // code (issued once by an Admin) -> single-use resetToken valid 10 minutes.
+  verifyRecovery: (email, code) =>
+    fetchApi("/v1/auth/recovery/verify", {
+      method: "POST",
+      body: JSON.stringify({ email, code }),
+    }),
+  // Step 2: set a new password with the resetToken. Clears
+  // mustChangePassword, bumps tokenVersion (other sessions die). The recovery
+  // code itself stays valid ("lifetime") until the next reset/reissue.
+  resetWithRecovery: (resetToken, newPassword) =>
+    fetchApi("/v1/auth/recovery/reset", {
+      method: "POST",
+      body: JSON.stringify({ resetToken, newPassword }),
+    }),
   // Public support contact for the Login page "Forgot Password" screen
-  // ({ supportEmail, supportPhone, supportWhatsapp, note } — ₹0, no OTP/SMS).
+  // ({ supportEmail, supportPhone, supportWhatsapp, note } — fallback only).
   getSupportContact: () => fetchApi("/v1/auth/support-contact", { cache: "no-store" }),
 };
 

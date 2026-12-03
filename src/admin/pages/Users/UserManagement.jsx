@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Users,
@@ -123,6 +124,7 @@ export default function UserManagement() {
   const [auditOpen, setAuditOpen] = useState(false);
   const [auditRows, setAuditRows] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [reissuingId, setReissuingId] = useState(null);
 
   const [deleting, setDeleting] = useState(false);
   const [deleteStep, setDeleteStep] = useState("");
@@ -221,17 +223,18 @@ export default function UserManagement() {
         password: createForm.password || undefined, // empty => server-generated
         active: true,
       });
-      if (res?.tempPassword) {
+      if (res?.tempPassword || res?.recoveryCode) {
         setSecretModal({
           name: createForm.name.trim(),
           email: createForm.email.trim(),
-          tempPassword: res.tempPassword,
+          tempPassword: res.tempPassword || null,
+          recoveryCode: res.recoveryCode || null,
           mustChangePassword: res.mustChangePassword !== false,
         });
       } else {
         addToast(
           res?.mustChangePassword
-            ? `${createForm.name} created — they must set their own password at first login`
+            ? `${createForm.name} created — they'll see an optional password-change reminder at their next login`
             : `${createForm.name} can now sign in to the ${createForm.role === "teacher" ? "Trainer" : createForm.role === "admin" ? "Admin" : "Student"} portal`,
           "success",
         );
@@ -268,9 +271,16 @@ export default function UserManagement() {
       const result = await UserService.createUsersBulk(rows);
       const created = result?.created ?? [];
       const failed = result?.failed?.length ?? 0;
-      const secrets = created.filter((u) => u.tempPassword);
+      const secrets = created.filter((u) => u.tempPassword || u.recoveryCode);
       if (secrets.length) {
-        setBulkSecrets(secrets.map((u) => ({ name: u.name, email: u.email, tempPassword: u.tempPassword })));
+        setBulkSecrets(
+          secrets.map((u) => ({
+            name: u.name,
+            email: u.email,
+            tempPassword: u.tempPassword || null,
+            recoveryCode: u.recoveryCode || null,
+          })),
+        );
       }
       addToast(`Bulk import: ${created.length} created${failed ? `, ${failed} failed` : ""}`, "success");
       setBulkModal(false);
@@ -339,11 +349,12 @@ export default function UserManagement() {
       const res = await AuthService.setUserPassword(passwordModal.id, passwordValue || undefined);
       const target = passwordModal;
       setPasswordModal(null);
-      if (res?.tempPassword) {
+      if (res?.tempPassword || res?.recoveryCode) {
         setSecretModal({
           name: target.name,
           email: target.email,
-          tempPassword: res.tempPassword,
+          tempPassword: res.tempPassword || null,
+          recoveryCode: res.recoveryCode || null,
           mustChangePassword: res.mustChangePassword !== false,
         });
       } else {
@@ -380,12 +391,33 @@ export default function UserManagement() {
 
   const copyAllSecrets = async () => {
     try {
-      const text = (bulkSecrets || []).map((s) => `${s.name} <${s.email}>: ${s.tempPassword}`).join("\n");
+      const text = (bulkSecrets || [])
+      .map((s) => `${s.name} <${s.email}>: password=${s.tempPassword || "-"} recovery=${s.recoveryCode || "-"}`)
+      .join("\n");
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
       addToast("Copy failed", "warning");
+    }
+  };
+
+  // ---------------- Recovery code (self-service forgot password) ----------------
+  const handleReissueRecovery = async (user) => {
+    setReissuingId(user.id);
+    try {
+      const res = await AuthService.reissueRecoveryCode(user.id);
+      setSecretModal({
+        name: user.name,
+        email: user.email,
+        tempPassword: null,
+        recoveryCode: res.recoveryCode,
+        mustChangePassword: false,
+      });
+    } catch (err) {
+      addToast(err.message || "Failed to issue recovery code", "error");
+    } finally {
+      setReissuingId(null);
     }
   };
 
@@ -494,10 +526,10 @@ export default function UserManagement() {
         <div className="relative z-10 max-w-2xl">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">User Management</h1>
           <p className="mt-2 text-white/95 text-sm sm:text-base font-medium leading-relaxed">
-            Admin-only account lifecycle: create Trainers, Students and Admins, edit accounts,
-            reset passwords, suspend/reactivate and delete. New Student/Trainer accounts must set
-            their own password at first login — temporary passwords are shown to you exactly once.
-            There is no public sign-up.
+            Admin-only account lifecycle: create, edit, reset passwords, reissue recovery codes,
+            suspend and delete. Temporary passwords and recovery codes are shown exactly once —
+            Admin accounts can self-reset with their recovery code; Student/Trainer resets are
+            Admin-assisted. No public sign-up.
           </p>
         </div>
       </div>
@@ -611,13 +643,11 @@ export default function UserManagement() {
                 className={`flex items-center justify-between gap-3 p-4 sm:p-5 hover:bg-gray-50 dark:hover:bg-[#1a1a2e] transition-colors ${user.active === false ? "opacity-70" : ""}`}
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-[#6C1D5F]/10 text-[#6C1D5F] dark:text-[#84117C] flex items-center justify-center shrink-0 font-bold text-sm overflow-hidden">
-                    {user.avatar ? (
-                      <img src={user.avatar} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" onError={(e) => { e.target.style.display = "none"; }} />
-                    ) : (
-                      getInitials(user.name)
-                    )}
-                  </div>
+                  <UserAvatar
+                    name={user.name}
+                    src={user.avatar}
+                    className="w-11 h-11 rounded-xl bg-[#6C1D5F]/10 text-[#6C1D5F] dark:text-[#84117C] shrink-0 font-bold text-sm"
+                  />
                   <div className="min-w-0">
                     <p className="font-bold text-gray-900 dark:text-white text-[15px] truncate">
                       {user.name}
@@ -659,6 +689,16 @@ export default function UserManagement() {
                     >
                       <KeyRound className="w-4 h-4" />
                     </button>
+                    {String(user.role).toLowerCase() === "admin" && (
+                      <button
+                        onClick={() => handleReissueRecovery(user)}
+                        disabled={reissuingId === user.id}
+                        title="Reissue recovery code (Admin self-service password reset)"
+                        className="p-2 rounded-lg text-gray-400 hover:text-[#84117C] hover:bg-[#84117C]/10 transition-colors disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-4 h-4 ${reissuingId === user.id ? "animate-spin" : ""}`} />
+                      </button>
+                    )}
                     {user.id !== currentUserId && (
                       <>
                         <button
@@ -747,7 +787,8 @@ export default function UserManagement() {
                   </button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-gray-400 font-medium">
-                  Student/Trainer accounts <span className="font-bold">must set their own password at first login</span>.
+                  Student/Trainer accounts receive a temporary password — at their next login they see an
+                  <span className="font-bold">optional</span> change reminder (nothing is forced).
                   A generated password is shown to you exactly once — share it over a verified channel.
                 </p>
               </div>
@@ -814,7 +855,8 @@ export default function UserManagement() {
                 <p className="text-[12px] font-semibold text-amber-700 dark:text-amber-400 leading-relaxed">
                   Identity verification required: confirm the requester's registered email/phone
                   before resetting. The reset signs out ALL of {passwordModal.name.split(" ")[0]}'s
-                  active sessions, and a generated password is shown to you only once.
+                  active sessions — the generated password is shown to you only once (Admin
+                  accounts also get a fresh recovery code).
                 </p>
               </div>
               <label className="flex items-start gap-2.5 cursor-pointer select-none">
@@ -849,8 +891,9 @@ export default function UserManagement() {
                   </button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-gray-400 font-medium">
-                  BCrypt-hashed immediately. Student/Trainer must change it at first login —
-                  Admin accounts sign in with it directly.
+                  BCrypt-hashed immediately. The user can change it any time from Settings —
+                  Admin accounts also get a fresh recovery code (shown once; the old one stops
+                  working) for self-service recovery.
                 </p>
               </div>
               <div className="flex gap-3 pt-2">
@@ -963,37 +1006,75 @@ export default function UserManagement() {
         )}
       </AnimatePresence>
 
-      {/* ---------------- One-time temporary password (server-generated) ---------------- */}
+      {/* ---------------- One-time secrets: temp password + recovery code ---------------- */}
       <AnimatePresence>
         {secretModal && (
-          <Modal title="Temporary password — shown once" icon={KeyRound} onClose={() => setSecretModal(null)}>
+          <Modal
+            title={
+              secretModal.recoveryCode && !secretModal.tempPassword
+                ? "Recovery code — shown once"
+                : "Temporary password — shown once"
+            }
+            icon={KeyRound}
+            onClose={() => setSecretModal(null)}
+          >
             <div className="space-y-4">
               <div className="flex items-start gap-3 p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20">
                 <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <p className="text-[12px] font-semibold text-red-700 dark:text-red-400 leading-relaxed">
-                  This password is displayed <span className="font-black">ONLY once</span> — it is not stored
-                  in plain text anywhere and cannot be viewed again. Share it with{" "}
-                  <span className="font-bold">{secretModal.name}</span> ({secretModal.email}) over a
-                  verified channel, then close this window.
+                  Displayed <span className="font-black">ONLY once</span> — stored only as a hash,
+                  never viewable again. Share it with <span className="font-bold">{secretModal.name}</span>{" "}
+                  ({secretModal.email}) over a verified channel, then close this window.
                 </p>
               </div>
-              <div className="flex items-center gap-2 p-3.5 rounded-xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e]">
-                <code className="flex-1 font-mono text-[15px] font-bold text-gray-900 dark:text-white break-all select-all">
-                  {secretModal.tempPassword}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => copySecret(secretModal.tempPassword)}
-                  className="shrink-0 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#6C1D5F] hover:bg-[#84117C] transition-all flex items-center gap-1.5"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  {copied ? "Copied!" : "Copy"}
-                </button>
-              </div>
+              {secretModal.tempPassword && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-gray-400">
+                    Temporary password
+                  </p>
+                  <div className="flex items-center gap-2 p-3.5 rounded-xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e]">
+                    <code className="flex-1 font-mono text-[15px] font-bold text-gray-900 dark:text-white break-all select-all">
+                      {secretModal.tempPassword}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copySecret(secretModal.tempPassword)}
+                      className="shrink-0 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#6C1D5F] hover:bg-[#84117C] transition-all flex items-center gap-1.5"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      {copied ? "Copied!" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {secretModal.recoveryCode && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-gray-400">
+                    Recovery code
+                  </p>
+                  <div className="flex items-center gap-2 p-3.5 rounded-xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e]">
+                    <code className="flex-1 font-mono text-[15px] font-bold tracking-wider text-gray-900 dark:text-white break-all select-all">
+                      {secretModal.recoveryCode}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copySecret(secretModal.recoveryCode)}
+                      className="shrink-0 px-3 py-2 rounded-lg text-xs font-bold text-white bg-[#01AC9F] hover:bg-[#01968a] transition-all flex items-center gap-1.5"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      {copied ? "Copied!" : "Copy"}
+                    </button>
+                  </div>
+                  <p className="text-[11px] font-medium text-gray-400 leading-relaxed">
+                    They can use it on the login page (Admin tab → Forgot Password) to set their own
+                    password — no Admin needed. It stays valid until the next reset or reissue.
+                  </p>
+                </div>
+              )}
               {secretModal.mustChangePassword && (
                 <p className="text-[12px] font-semibold text-amber-600 dark:text-amber-400">
-                  ⚠ At first login they will be forced to set their own password — no other part of
-                  the platform is accessible until then.
+                  ℹ This is a temporary password — at their next login they'll see an OPTIONAL
+                  reminder to change it (Settings → Security & Password). Nothing is forced.
                 </p>
               )}
               <button
@@ -1011,26 +1092,41 @@ export default function UserManagement() {
       {/* ---------------- Bulk import: one-time passwords ---------------- */}
       <AnimatePresence>
         {bulkSecrets && bulkSecrets.length > 0 && (
-          <Modal title={`${bulkSecrets.length} temporary passwords — shown once`} icon={Users} onClose={() => setBulkSecrets(null)} wide>
+          <Modal title={`${bulkSecrets.length} accounts provisioned — secrets shown once`} icon={Users} onClose={() => setBulkSecrets(null)} wide>
             <div className="space-y-4">
               <div className="flex items-start gap-3 p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20">
                 <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <p className="text-[12px] font-semibold text-red-700 dark:text-red-400 leading-relaxed">
-                  These passwords are shown <span className="font-black">ONLY once</span>. Copy them now —
-                  after closing, only a password reset can reissue them.
+                  These passwords and recovery codes are shown <span className="font-black">ONLY once</span>.
+                  Copy them now — after closing, only a reset or reissue can replace them.
                 </p>
               </div>
               <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
                 {bulkSecrets.map((s) => (
-                  <div key={s.email} className="flex items-center gap-2 p-2.5 rounded-xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e]">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-bold text-gray-800 dark:text-white truncate">{s.name}</p>
-                      <p className="text-[10px] text-gray-400 truncate">{s.email}</p>
+                  <div key={s.email} className="p-2.5 rounded-xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e]">
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12px] font-bold text-gray-800 dark:text-white truncate">{s.name}</p>
+                        <p className="text-[10px] text-gray-400 truncate">{s.email}</p>
+                      </div>
+                      {s.tempPassword && (
+                        <>
+                          <code className="font-mono text-[12px] font-bold text-gray-900 dark:text-white select-all shrink-0">{s.tempPassword}</code>
+                          <button type="button" onClick={() => copySecret(s.tempPassword)} className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-[#6C1D5F] hover:bg-[#6C1D5F]/10 transition-colors">
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
-                    <code className="font-mono text-[12px] font-bold text-gray-900 dark:text-white select-all shrink-0">{s.tempPassword}</code>
-                    <button type="button" onClick={() => copySecret(s.tempPassword)} className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-[#6C1D5F] hover:bg-[#6C1D5F]/10 transition-colors">
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
+                    {s.recoveryCode && (
+                      <div className="mt-1.5 flex items-center gap-2 border-t border-gray-100 dark:border-[#2e2e3e] pt-1.5">
+                        <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 shrink-0">Recovery</span>
+                        <code className="flex-1 font-mono text-[11px] font-bold tracking-wider text-gray-700 dark:text-gray-200 select-all truncate">{s.recoveryCode}</code>
+                        <button type="button" onClick={() => copySecret(s.recoveryCode)} className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-[#01AC9F] hover:bg-[#01AC9F]/10 transition-colors">
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1054,8 +1150,8 @@ export default function UserManagement() {
           <Modal title="Password reset history" icon={History} onClose={() => setAuditOpen(false)} wide>
             <div className="space-y-3">
               <p className="text-[12px] text-gray-500 dark:text-gray-400 font-medium">
-                Every Admin password reset is recorded here (last 50). Resets are admin-assisted —
-                there is no public forgot-password flow.
+                Admin resets, recovery-code reissues and self-service password recoveries are
+                recorded here (last 50).
               </p>
               {auditRows.length === 0 ? (
                 <div className="py-10 text-center text-sm text-gray-400">No password resets yet</div>
@@ -1069,7 +1165,11 @@ export default function UserManagement() {
                           <span className="ml-2 text-[10px] font-black uppercase tracking-wider text-gray-400">{row.targetRole}</span>
                         </p>
                         <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                          reset by {row.adminEmail || row.adminId || "Admin"}
+                          {row.type === "self-recovery"
+                            ? "self-service recovery (recovery code)"
+                            : row.type === "recovery-reissue"
+                              ? `recovery code reissued by ${row.adminEmail || row.adminId || "Admin"}`
+                              : `reset by ${row.adminEmail || row.adminId || "Admin"}`}
                         </p>
                       </div>
                       <p className="text-[11px] text-gray-400 font-semibold shrink-0">

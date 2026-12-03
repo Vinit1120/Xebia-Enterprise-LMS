@@ -48,6 +48,8 @@ public final class RouteRolePolicy {
             new Rule(HttpMethod.POST, "/api/v1/auth/login", PUBLIC),
             new Rule(HttpMethod.GET, "/api/v1/auth/demo-accounts", PUBLIC),
             new Rule(HttpMethod.GET, "/api/v1/auth/support-contact", PUBLIC),   // Forgot Password screen
+            new Rule(HttpMethod.POST, "/api/v1/auth/recovery/verify", PUBLIC),  // Admin self-service recovery (step 1)
+            new Rule(HttpMethod.POST, "/api/v1/auth/recovery/reset", PUBLIC),   // single-use resetToken (step 2)
             new Rule(HttpMethod.GET, "/api/v1/auth/state", PUBLIC),             // endpoint self-validates the token
             // ---- Auth sub-resources ----------------------------------------
             new Rule(null, "/api/v1/auth/admin/**", ADMIN),                    // admin sets/resets passwords

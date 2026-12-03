@@ -12,6 +12,7 @@ import {
 import { useEffect } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installImageFallback } from "../lib/image-placeholder";
 import "@/admin/index.css";
 import { LMSProvider } from "../context/LMSContext";
 import { BrandToaster } from "@/components/BrandToaster";
@@ -217,6 +218,17 @@ function SessionExpiryListener() {
   return null;
 }
 
+/**
+ * Global safety net for every <img>: failing images (offline, sandboxed
+ * preview with no network, dead seed URL) are swapped for a deterministic
+ * inline-SVG gradient placeholder instead of a broken-image icon. Avatars use
+ * <UserAvatar> and never reach this path.
+ */
+function ImageFallbackInstaller() {
+  useEffect(() => installImageFallback(), []);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -224,6 +236,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <LMSProvider>
         <SessionExpiryListener />
+        <ImageFallbackInstaller />
         <Outlet />
         {/* Global toast host — brand-styled, top-center, app-theme aware
             (see components/BrandToaster.jsx + styles.css). */}

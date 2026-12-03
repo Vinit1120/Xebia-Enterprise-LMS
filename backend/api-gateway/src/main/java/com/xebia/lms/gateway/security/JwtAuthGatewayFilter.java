@@ -20,7 +20,6 @@ import reactor.core.publisher.Mono;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Global API-Gateway security filter — the authoritative auth layer.
@@ -37,8 +36,8 @@ import java.util.Set;
  *  4. Checks the AUTHORITATIVE account state (cached user-service lookup):
  *     - suspended user            => 401 (existing sessions die on suspension)
  *     - token `ver` != tokenVersion => 401 (password changed/reset since issue)
- *     - mustChangePassword        => only change-password / logout / state
- *       allowed, everything else => 403 PASSWORD_CHANGE_REQUIRED
+ *     - mustChangePassword        => informational only (portal popup/badge);
+ *       never enforced — temporary-password users get full access
  *  5. Enforces the RouteRolePolicy role matrix => 403 JSON on mismatch.
  *  6. Injects verified identity headers downstream:
  *     X-User-Id, X-User-Email, X-User-Name, X-User-Role, X-Roles,
@@ -49,12 +48,6 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
 
     private static final List<String> SPOOFABLE_HEADERS = List.of(
             "X-User-Id", "X-User-Email", "X-User-Name", "X-User-Role", "X-Roles", "X-Tenant-Id", "X-Gateway-Verified");
-
-    /** While mustChangePassword=true these are the ONLY endpoints allowed. */
-    private static final Set<String> CHANGE_PASSWORD_ALLOWED = Set.of(
-            "POST /api/v1/auth/change-password",
-            "POST /api/v1/auth/logout",
-            "GET /api/v1/auth/state");
 
     private final SecretKey signingKey;
     private final String issuer;
@@ -111,8 +104,8 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
             return reject(exchange, stripped, 401, null, "Invalid or expired token");
         }
 
-        // 4-6. Authoritative state (cached) -> forced-change allowlist -> role
-        // matrix -> verified header injection.
+        // 4-5. Authoritative state (cached) -> role matrix -> verified header
+        // injection. (mustChangePassword is informational — never enforced.)
         return authStateValidator.resolve(authToken)
                 .flatMap(state -> {
                     if (!state.active()) {
@@ -123,12 +116,6 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
                         return reject(exchange, stripped, 401, null,
                                 "Session expired — the password was changed. Please sign in again.");
                     }
-                    if (state.mustChangePassword()
-                            && !CHANGE_PASSWORD_ALLOWED.contains(method.name() + " " + path)) {
-                        return reject(exchange, stripped, 403, "PASSWORD_CHANGE_REQUIRED",
-                                "Set your password before accessing the platform");
-                    }
-
                     // 5. Role matrix.
                     String role = claims.get("role", String.class);
                     RouteRolePolicy.Decision decision = RouteRolePolicy.evaluate(method.name(), path, role);

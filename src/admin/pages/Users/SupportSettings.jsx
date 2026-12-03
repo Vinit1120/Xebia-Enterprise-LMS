@@ -12,8 +12,9 @@ const labelCls = "block text-xs font-bold text-gray-500 dark:text-gray-400 upper
  * Admin-configurable support contact, shown publicly on the Login page's
  * "Forgot Password" screen. Password resets stay admin-assisted: the user
  * contacts the Admin here, identity is verified out-of-band, then the Admin
- * resets the password from Users → 🔑 (temp password shown once, forced
- * first-login change). ₹0 — no OTP/SMS/email service involved.
+ * resets the password from Users → 🔑 (temp password shown once; the user may
+ * change it any time — nothing is forced). Admin accounts additionally have
+ * self-service recovery codes. ₹0 — no OTP/SMS/email service involved.
  */
 export default function SupportSettings() {
   const { addToast } = useAppStore();

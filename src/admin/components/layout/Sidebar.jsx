@@ -276,7 +276,7 @@ export function Sidebar({ isMobileOpen, setIsMobileOpen }) {
               )}
             </div>
             <div className="user-info">
-              <div className="user-name">{adminProfile?.name || "Admin User"}</div>
+              <div className="user-name">{adminProfile?.name || "Admin"}</div>
               <div className="user-role">{adminProfile?.email || "admin@xebia.com"}</div>
             </div>
           </div>
