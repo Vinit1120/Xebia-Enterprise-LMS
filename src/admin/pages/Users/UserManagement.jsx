@@ -233,7 +233,7 @@ export default function UserManagement() {
       } else {
         addToast(
           res?.mustChangePassword
-            ? `${createForm.name} created — they must set their own password at first login`
+            ? `${createForm.name} created — they'll see an optional password-change reminder at their next login`
             : `${createForm.name} can now sign in to the ${createForm.role === "teacher" ? "Trainer" : createForm.role === "admin" ? "Admin" : "Student"} portal`,
           "success",
         );
@@ -788,7 +788,8 @@ export default function UserManagement() {
                   </button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-gray-400 font-medium">
-                  Student/Trainer accounts <span className="font-bold">must set their own password at first login</span>.
+                  Student/Trainer accounts receive a temporary password — at their next login they see an
+                  <span className="font-bold">optional</span> change reminder (nothing is forced).
                   A generated password is shown to you exactly once — share it over a verified channel.
                 </p>
               </div>
@@ -891,9 +892,9 @@ export default function UserManagement() {
                   </button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-gray-400 font-medium">
-                  BCrypt-hashed immediately. Student/Trainer must change it at first login —
-                  Admin accounts sign in with it directly and also get a fresh recovery code
-                  (shown once; the old one stops working).
+                  BCrypt-hashed immediately. The user can change it any time from Settings —
+                  Admin accounts also get a fresh recovery code (shown once; the old one stops
+                  working) for self-service recovery.
                 </p>
               </div>
               <div className="flex gap-3 pt-2">
@@ -1073,8 +1074,8 @@ export default function UserManagement() {
               )}
               {secretModal.mustChangePassword && (
                 <p className="text-[12px] font-semibold text-amber-600 dark:text-amber-400">
-                  ⚠ At first login they will be forced to set their own password — no other part of
-                  the platform is accessible until then.
+                  ℹ This is a temporary password — at their next login they'll see an OPTIONAL
+                  reminder to change it (Settings → Security & Password). Nothing is forced.
                 </p>
               )}
               <button
