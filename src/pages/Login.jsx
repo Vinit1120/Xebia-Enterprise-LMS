@@ -195,8 +195,11 @@ export const Login = () => {
 
   const handleResetWithRecovery = async (e) => {
     e.preventDefault();
-    if (recScore < 5) {
-      setRecError("Password needs 12+ characters with an uppercase, a lowercase, a number and a symbol.");
+    // Backend policy: 12-72 characters only — complexity is a SUGGESTION
+    // (the checklist below), never a requirement. Keep frontend and backend
+    // in lockstep or valid passwords get blocked here.
+    if (recPw.length < 12 || recPw.length > 72) {
+      setRecError("Your new password must be between 12 and 72 characters.");
       return;
     }
     if (recPw !== recPw2) {
@@ -231,7 +234,7 @@ export const Login = () => {
       // portal shows the one-shot PostLoginPasswordPopup (optional change
       // form); the password can also be changed any time from Settings ->
       // Security & Password.
-      toast.add("Login successful. Welcome back.", "success");
+      toast.add("Login successful. Welcome.", "success");
       const actualRole = String(user.role).toLowerCase();
       navigate({
         to:
@@ -764,9 +767,12 @@ export const Login = () => {
                           />
                         ))}
                       </div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
+                        Required: 12&ndash;72 characters. The rest are suggestions for a stronger password.
+                      </p>
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1">
                         {[
-                          ["12+ characters", recChecks.length],
+                          ["12–72 characters", recChecks.length],
                           ["Uppercase", recChecks.upper],
                           ["Lowercase", recChecks.lower],
                           ["Number", recChecks.digit],
