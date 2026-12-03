@@ -4,6 +4,7 @@ import com.xebia.userservice.model.SupportSettings;
 import com.xebia.userservice.model.User;
 import com.xebia.userservice.repository.SupportSettingsRepository;
 import com.xebia.userservice.repository.UserRepository;
+import com.xebia.userservice.security.RecoveryCodeGenerator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -57,7 +58,7 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         List<Seed> seeds = List.of(
-                new Seed("Admin User", "admin@xebia.com", "admin", "Administration", null, adminPassword),
+                new Seed("Admin", "admin@xebia.com", "admin", "Administration", null, adminPassword),
                 new Seed("Manish", "manish@xebia.com", "teacher", "Engineering",
                         "https://i.pravatar.cc/150?u=manish", trainerPassword),
                 new Seed("Mritunjai", "mritunjai@xebia.com", "teacher", "Engineering",
@@ -108,10 +109,31 @@ public class DataSeeder implements CommandLineRunner {
                     existing.setMustChangePassword(false);
                     dirty = true;
                 }
+                if (existing.getJustRecovered() == null) {
+                    existing.setJustRecovered(false);
+                    dirty = true;
+                }
                 if (dirty) {
                     userRepository.save(existing);
                 }
                 // Existing provisioned accounts are otherwise left untouched (passwords never reset).
+            }
+        }
+
+        // Recovery-code self-service is ADMIN-ONLY: make sure every seeded
+        // admin has a usable code. The plaintext is printed ONCE to the
+        // service console (local demo convenience — `docker compose logs
+        // user-service`) so the forgot-password flow works out of the box.
+        // Any time later: Admin console -> Users -> Reissue Recovery Code.
+        for (User user : userRepository.findAll()) {
+            if ("admin".equalsIgnoreCase(user.getRole())
+                    && (user.getRecoveryHash() == null || user.getRecoveryHash().isBlank())) {
+                String code = RecoveryCodeGenerator.generate();
+                user.setRecoveryHash(passwordEncoder.encode(
+                        code.replace("-", "").toUpperCase(Locale.ROOT)));
+                userRepository.save(user);
+                System.out.println("DataSeeder: ADMIN recovery code for " + user.getEmail()
+                        + " -> " + code + "  (demo only, shown once — reissue from the Admin console)");
             }
         }
 

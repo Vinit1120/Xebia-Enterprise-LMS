@@ -38,11 +38,14 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TeamClient teamClient;
+    private final RecoveryService recoveryService;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, TeamClient teamClient) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, TeamClient teamClient,
+                       RecoveryService recoveryService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.teamClient = teamClient;
+        this.recoveryService = recoveryService;
     }
 
     // ------------------------------------------------------------------
@@ -149,9 +152,14 @@ public class UserService {
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setActive(request.active() == null || request.active());
         user.setTokenVersion(0);
-        user.setMustChangePassword(!"admin".equals(role));
+        // Temporary password issued for EVERY role: informational flag drives
+        // the post-login popup + "Set password" badge (never blocks access).
+        user.setMustChangePassword(true);
+        // Recovery codes are ADMIN-ONLY: provisioned admin accounts get one,
+        // returned EXACTLY ONCE here (only the BCrypt hash is stored).
+        String recoveryCode = "admin".equals(role) ? recoveryService.issueCode(user) : null;
         User saved = userRepository.save(user);
-        return UserResponse.from(saved, generated ? password : null);
+        return UserResponse.from(saved, generated ? password : null, recoveryCode);
     }
 
     public BulkResult createBulk(List<CreateUserRequest> requests) {

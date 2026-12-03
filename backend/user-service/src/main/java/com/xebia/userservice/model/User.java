@@ -35,10 +35,12 @@ public class User {
     private Integer tokenVersion = 0;
 
     /**
-     * Forced first-login password change. true ONLY for admin-created
-     * Student/Trainer accounts and Admin-initiated password resets. Seeded
-     * demo accounts keep false so Quick Access keeps working out of the box.
-     * While true, the gateway allows only change-password / logout / state.
+     * Informational "temporary password in use" flag: true for admin-created
+     * accounts and after any Admin-initiated password reset (EVERY role).
+     * Drives the post-login popup + "Set password" badge ONLY — nothing is
+     * enforced or blocked while it is true; changing the password is the
+     * user's choice, any time, from Settings -> Security & Password. Seeded
+     * demo accounts keep false so Quick Access stays quiet.
      */
     private Boolean mustChangePassword = false;
 
@@ -53,4 +55,21 @@ public class User {
      */
     @JsonIgnore
     private String passwordHash;
+
+    /**
+     * Self-service recovery code hash (ADMIN accounts ONLY). BCrypt hash of
+     * the canonical dash-free, upper-case code. The plaintext is returned
+     * EXACTLY ONCE when the code is issued (Admin console / seeder console
+     * line) and is never stored, never logged, never serialized.
+     */
+    @JsonIgnore
+    private String recoveryHash;
+
+    /**
+     * One-shot "just recovered" marker: set when the password is set through
+     * recovery-code self-service. The next login response carries
+     * {@code justRecovered: true} so the portal shows its "Account recovered"
+     * popup; the flag is cleared by that very login.
+     */
+    private Boolean justRecovered = false;
 }

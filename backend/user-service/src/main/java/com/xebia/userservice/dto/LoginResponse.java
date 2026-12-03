@@ -6,10 +6,11 @@ import com.xebia.userservice.model.User;
  * Login response — safe profile fields plus the signed JWT.
  * No password material is ever included.
  *
- * {@code mustChangePassword} drives the forced first-login flow: when true,
- * the frontend redirects to the change-password screen and the gateway only
- * allows change-password / logout / state endpoints until the password is
- * changed. Seeded demo accounts always carry false.
+ * {@code mustChangePassword} is informational: when true the portal shows an
+ * OPTIONAL "Temporary password" popup (never a redirect, never a block).
+ * {@code justRecovered} is a one-shot marker set after a recovery-code
+ * password reset — it drives the portal's "Account recovered" popup once and
+ * is cleared by the login that carries it.
  */
 public record LoginResponse(
         String token,
@@ -18,7 +19,8 @@ public record LoginResponse(
         String email,
         String role,
         long expiresInSeconds,
-        boolean mustChangePassword) {
+        boolean mustChangePassword,
+        boolean justRecovered) {
 
     public static LoginResponse from(String token, long expiresInSeconds, User user) {
         return new LoginResponse(
@@ -28,6 +30,7 @@ public record LoginResponse(
                 user.getEmail(),
                 user.getRole(),
                 expiresInSeconds,
-                Boolean.TRUE.equals(user.getMustChangePassword()));
+                Boolean.TRUE.equals(user.getMustChangePassword()),
+                Boolean.TRUE.equals(user.getJustRecovered()));
     }
 }
